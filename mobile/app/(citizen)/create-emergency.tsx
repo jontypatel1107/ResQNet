@@ -351,6 +351,21 @@ export default function CreateEmergency() {
         Provide incident information for immediate responder dispatch
       </Text>
 
+      <TouchableOpacity
+        style={styles.beaconShortcut}
+        onPress={() => router.push("/rescue-beacon" as any)}
+        activeOpacity={0.8}
+      >
+        <Text style={styles.beaconShortcutIcon}>🔦</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.beaconShortcutTitle}>Trapped or in Blackout?</Text>
+          <Text style={styles.beaconShortcutDesc}>
+            Launch 1-Tap SOS Flashlight Strobe & Acoustic Siren
+          </Text>
+        </View>
+        <Text style={styles.beaconShortcutArrow}>→</Text>
+      </TouchableOpacity>
+
       <Text style={styles.label}>Emergency Category</Text>
       <View style={styles.categoryGrid}>
         {CATEGORIES.map((c) => (
@@ -576,8 +591,36 @@ const styles = StyleSheet.create({
   subheader: {
     fontSize: 14,
     color: Colors.textSecondary,
-    marginBottom: 20,
+    marginBottom: 14,
     marginTop: 4,
+  },
+  beaconShortcut: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#111C30",
+    borderRadius: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginBottom: 18,
+    gap: 10,
+  },
+  beaconShortcutIcon: {
+    fontSize: 22,
+  },
+  beaconShortcutTitle: {
+    color: "#FBBF24",
+    fontSize: 13,
+    fontWeight: "800",
+  },
+  beaconShortcutDesc: {
+    color: "#CBD5E1",
+    fontSize: 11,
+    marginTop: 1,
+  },
+  beaconShortcutArrow: {
+    color: "#94A3B8",
+    fontSize: 16,
+    fontWeight: "800",
   },
   label: {
     fontSize: 14,

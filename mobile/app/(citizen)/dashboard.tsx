@@ -402,6 +402,15 @@ export default function CitizenDashboard() {
           <Text style={[styles.cardTitle, { color: Colors.successDark }]}>Trusted Circle</Text>
           <Text style={styles.cardDesc}>Auto-alert family & live GPS</Text>
         </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.card, { borderColor: "#DC2626", backgroundColor: "#FEF2F2" }]}
+          onPress={() => router.push("/rescue-beacon" as any)}
+        >
+          <Text style={styles.cardIcon}>🔦</Text>
+          <Text style={[styles.cardTitle, { color: "#B91C1C" }]}>Rescue Beacon</Text>
+          <Text style={styles.cardDesc}>SOS strobe flash & siren</Text>
+        </TouchableOpacity>
       </View>
 
       {/* Logout option */}

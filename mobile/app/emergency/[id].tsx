@@ -308,6 +308,19 @@ export default function EmergencyDetailScreen() {
       </View>
 
       <TouchableOpacity
+        style={styles.beaconBtn}
+        onPress={() =>
+          router.push({
+            pathname: "/rescue-beacon",
+            params: { emergencyId: emergency._id, title: emergency.title },
+          } as any)
+        }
+        activeOpacity={0.85}
+      >
+        <Text style={styles.beaconBtnText}>🔦 Launch Acoustic & Torch SOS Beacon</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
         style={styles.backBtn}
         onPress={() => {
           if (router.canGoBack()) {
@@ -652,5 +665,20 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 12,
     fontWeight: "700",
+  },
+  beaconBtn: {
+    marginTop: 14,
+    backgroundColor: "#111C30",
+    borderColor: "#F59E0B",
+    borderWidth: 1.5,
+    borderRadius: 14,
+    paddingVertical: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  beaconBtnText: {
+    color: "#FDE047",
+    fontSize: 14,
+    fontWeight: "800",
   },
 });
