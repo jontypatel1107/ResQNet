@@ -1,0 +1,35 @@
+{
+  "cli": {
+    "version": ">= 14.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal"
+    },
+    "preview": {
+      "distribution": "internal",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://resqnet-jqia.onrender.com/api",
+        "EXPO_PUBLIC_SOCKET_URL": "https://resqnet-jqia.onrender.com"
+      }
+    },
+    "production": {
+      "autoIncrement": true,
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://resqnet-jqia.onrender.com/api",
+        "EXPO_PUBLIC_SOCKET_URL": "https://resqnet-jqia.onrender.com"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}

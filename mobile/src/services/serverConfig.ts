@@ -11,6 +11,8 @@ let cachedRoot: string | null = null;
 let cachedAt = 0;
 let pendingDiscovery: Promise<string> | null = null;
 
+const DEFAULT_PRODUCTION_URL = "https://resqnet-jqia.onrender.com";
+
 const envApiUrl = process.env.EXPO_PUBLIC_API_URL;
 const envSocketUrl = process.env.EXPO_PUBLIC_SOCKET_URL;
 
@@ -21,6 +23,10 @@ const explicitRoot = (() => {
   if (!isLocalUrl(envSocketUrl)) return stripTrailingSlash(envSocketUrl as string);
   if (!isLocalUrl(envApiUrl)) {
     return stripTrailingSlash(envApiUrl as string).replace(/\/api$/, "");
+  }
+  // In production builds (or standalone APKs), fall back to the live Render backend
+  if (!__DEV__) {
+    return DEFAULT_PRODUCTION_URL;
   }
   return null;
 })();

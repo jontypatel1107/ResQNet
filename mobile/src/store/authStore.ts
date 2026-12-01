@@ -33,7 +33,7 @@ const parseErrorMessage = (err: any, fallback: string): string => {
     }
   }
   if (err.code === "ERR_NETWORK" || err.message === "Network Error" || !err.response) {
-    return "Cannot connect to server. Ensure backend is running on port 5000 and mobile device is on the same Wi-Fi.";
+    return "Cannot connect to server. Please check your internet connection and ensure the server is online.";
   }
   return err.message || fallback;
 };
