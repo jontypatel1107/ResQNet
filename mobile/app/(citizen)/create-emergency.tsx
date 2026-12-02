@@ -10,7 +10,7 @@ import {
   ActivityIndicator,
   Modal,
 } from "react-native";
-import { useRouter, useFocusEffect } from "expo-router";
+import { useRouter, useFocusEffect, useLocalSearchParams } from "expo-router";
 import * as Location from "expo-location";
 import { api } from "../../src/services/api";
 import { addToSyncQueue } from "../../src/database/sync";
@@ -23,6 +23,8 @@ import { getTrustedCircle } from "../../src/services/trustedCircleService";
 import { TrustedContact, TrustedCircleSettings } from "../../src/types";
 import { useAuthStore } from "../../src/store/authStore";
 import { formatSosSms, dispatchSmsSos } from "../../src/services/smsFallbackService";
+import VoiceSosModal from "../../src/components/VoiceSosModal";
+import { VoiceSosExtraction } from "../../src/services/voiceSosService";
 import * as Battery from "expo-battery";
 import NetInfo from "@react-native-community/netinfo";
 
@@ -39,6 +41,7 @@ const PRIORITIES = ["critical", "high", "medium", "normal"] as const;
 
 export default function CreateEmergency() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ voice?: string }>();
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -48,6 +51,9 @@ export default function CreateEmergency() {
   const [coords, setCoords] = useState<{ latitude: number; longitude: number } | null>(null);
   const [loading, setLoading] = useState(false);
   const [fetchingLocation, setFetchingLocation] = useState(false);
+
+  // Voice SOS Modal State
+  const [showVoiceModal, setShowVoiceModal] = useState(params.voice === "1");
 
   // Trusted Circle State
   const [trustedContacts, setTrustedContacts] = useState<TrustedContact[]>([]);
@@ -149,6 +155,21 @@ export default function CreateEmergency() {
 
   useFocusEffect(
     useCallback(() => {
+      if (params.voice === "1") {
+        setShowVoiceModal(true);
+      }
+    }, [params.voice])
+  );
+
+  const handleCloseVoiceModal = () => {
+    setShowVoiceModal(false);
+    if (params.voice) {
+      router.setParams({ voice: undefined });
+    }
+  };
+
+  useFocusEffect(
+    useCallback(() => {
       let isMounted = true;
       const loadCircle = async () => {
         try {
@@ -215,8 +236,22 @@ export default function CreateEmergency() {
     }
   };
 
-  const handleSubmit = async () => {
-    if (!title.trim() || !description.trim()) {
+  const submitEmergencyPayload = async (overrides?: {
+    title?: string;
+    description?: string;
+    category?: string;
+    priority?: "critical" | "high" | "medium" | "normal";
+    address?: string;
+    coordsOverride?: { latitude: number; longitude: number } | null;
+  }) => {
+    const finalTitle = (overrides?.title ?? title).trim();
+    const finalDesc = (overrides?.description ?? description).trim();
+    const finalCategory = overrides?.category ?? category;
+    const finalPriority = overrides?.priority ?? priority;
+    const finalAddress = overrides?.address ?? address;
+    const finalCoords = overrides?.coordsOverride !== undefined ? overrides.coordsOverride : coords;
+
+    if (!finalTitle || !finalDesc) {
       Alert.alert("Missing Details", "Please provide a title and incident description.");
       return;
     }
@@ -236,13 +271,13 @@ export default function CreateEmergency() {
     } catch {}
 
     const payload = {
-      title: title.trim(),
-      description: description.trim(),
-      category,
-      priority,
-      latitude: coords ? coords.latitude : 0.0,
-      longitude: coords ? coords.longitude : 0.0,
-      address,
+      title: finalTitle,
+      description: finalDesc,
+      category: finalCategory,
+      priority: finalPriority,
+      latitude: finalCoords ? finalCoords.latitude : 0.0,
+      longitude: finalCoords ? finalCoords.longitude : 0.0,
+      address: finalAddress,
       deviceTelemetry: {
         batteryLevel,
         networkStatus,
@@ -323,6 +358,56 @@ export default function CreateEmergency() {
     }
   };
 
+  const handleSubmit = () => void submitEmergencyPayload();
+
+  const handleApplyVoiceExtraction = async (
+    extraction: VoiceSosExtraction,
+    autoDispatch: boolean
+  ) => {
+    setCategory(extraction.category);
+    setPriority(extraction.priority);
+    setTitle(extraction.title);
+    setDescription(extraction.description);
+
+    let nextAddress = address;
+    if (!nextAddress.trim() && extraction.locationHint) {
+      nextAddress = extraction.locationHint;
+      setAddress(extraction.locationHint);
+    }
+
+    let resolvedCoords = coords;
+    if (!resolvedCoords) {
+      try {
+        const { status } = await Location.requestForegroundPermissionsAsync();
+        if (status === "granted") {
+          const pos = await Location.getCurrentPositionAsync({
+            accuracy: Location.Accuracy.Balanced,
+          });
+          resolvedCoords = {
+            latitude: pos.coords.latitude,
+            longitude: pos.coords.longitude,
+          };
+          setCoords(resolvedCoords);
+        }
+      } catch {
+        // Proceed with 0,0 or extracted address
+      }
+    }
+
+    handleCloseVoiceModal();
+
+    if (autoDispatch) {
+      await submitEmergencyPayload({
+        title: extraction.title,
+        description: extraction.description,
+        category: extraction.category,
+        priority: extraction.priority,
+        address: nextAddress,
+        coordsOverride: resolvedCoords,
+      });
+    }
+  };
+
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       {isOffline ? (
@@ -350,6 +435,23 @@ export default function CreateEmergency() {
       <Text style={styles.subheader}>
         Provide incident information for immediate responder dispatch
       </Text>
+
+      <TouchableOpacity
+        style={styles.voiceHeroCard}
+        onPress={() => setShowVoiceModal(true)}
+        activeOpacity={0.85}
+      >
+        <View style={styles.voiceHeroIconWrap}>
+          <Text style={styles.voiceHeroIcon}>🎙️</Text>
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.voiceHeroTitle}>AI Voice-to-SOS (Hold &amp; Speak)</Text>
+          <Text style={styles.voiceHeroDesc}>
+            Auto-fills emergency details, triage priority &amp; dispatches hands-free
+          </Text>
+        </View>
+        <Text style={styles.voiceHeroArrow}>→</Text>
+      </TouchableOpacity>
 
       <TouchableOpacity
         style={styles.beaconShortcut}
@@ -570,6 +672,12 @@ export default function CreateEmergency() {
           </View>
         </View>
       </Modal>
+      {/* Hands-Free AI Voice-to-SOS Modal */}
+      <VoiceSosModal
+        visible={showVoiceModal}
+        onClose={handleCloseVoiceModal}
+        onApplyExtraction={(ext, autoDispatch) => void handleApplyVoiceExtraction(ext, autoDispatch)}
+      />
     </ScrollView>
   );
 }
@@ -603,6 +711,44 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     marginBottom: 18,
     gap: 10,
+  },
+  voiceHeroCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#FEF2F2",
+    borderColor: "#EF4444",
+    borderWidth: 1.5,
+    borderRadius: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    marginBottom: 10,
+    gap: 12,
+  },
+  voiceHeroIconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "#DC2626",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  voiceHeroIcon: {
+    fontSize: 20,
+  },
+  voiceHeroTitle: {
+    color: "#991B1B",
+    fontSize: 14,
+    fontWeight: "800",
+  },
+  voiceHeroDesc: {
+    color: "#B91C1C",
+    fontSize: 11,
+    marginTop: 2,
+  },
+  voiceHeroArrow: {
+    color: "#DC2626",
+    fontSize: 18,
+    fontWeight: "800",
   },
   beaconShortcutIcon: {
     fontSize: 22,

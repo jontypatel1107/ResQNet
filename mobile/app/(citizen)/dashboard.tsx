@@ -409,7 +409,16 @@ export default function CitizenDashboard() {
         >
           <Text style={styles.cardIcon}>🔦</Text>
           <Text style={[styles.cardTitle, { color: "#B91C1C" }]}>Rescue Beacon</Text>
-          <Text style={styles.cardDesc}>SOS strobe flash & siren</Text>
+          <Text style={styles.cardDesc}>SOS strobe flash &amp; siren</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.card, { borderColor: "#7C3AED", backgroundColor: "#F5F3FF" }]}
+          onPress={() => router.push("/(citizen)/create-emergency?voice=1" as any)}
+        >
+          <Text style={styles.cardIcon}>🎙️</Text>
+          <Text style={[styles.cardTitle, { color: "#6D28D9" }]}>Voice SOS</Text>
+          <Text style={styles.cardDesc}>Speak hands-free for AI dispatch</Text>
         </TouchableOpacity>
       </View>
 
