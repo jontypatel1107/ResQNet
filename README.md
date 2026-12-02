@@ -1,165 +1,178 @@
 # ResQNet – Disaster Response & Emergency Network
 
-ResQNet is an enterprise-grade, offline-first disaster response and emergency relief coordination platform. It unifies **Citizens**, **First-Responder Volunteers**, and **System Administrators** into a single, cohesive React Native mobile application powered by an event-driven Node.js & Express MVC backend and MongoDB Atlas.
+ResQNet is an enterprise-grade, offline-first disaster response and emergency relief coordination platform. It unifies **Citizens**, **First-Responder Volunteers**, and **System Administrators** into a single React Native mobile application powered by an event-driven Node.js & Express backend, MongoDB Atlas (`2dsphere` geospatial indexing), Socket.IO, Cloudinary media CDN, Google Gemini AI Voice-to-SOS, and Expo SQLite offline resilience.
 
 ---
 
 ## 1. System Architecture
 
 ```text
-                                +------------------------------------------+
-                                |          ResQNet Mobile App              |
-                                |       (Expo SDK 57 / React Native)       |
-                                |                                          |
-                                |   [Citizen]    [Volunteer]     [Admin]   |
-                                +---------------------+--------------------+
-                                                      |
-                          +---------------------------+---------------------------+
-                          | (HTTPS REST / Axios)                                  | (WebSockets / Socket.IO)
-                          v                                                       v
-        +-------------------------------------------------------------------------------+
-        |                               Node.js + Express Backend                       |
-        |                                                                               |
-        |   Routes  -->  Auth & Role Middlewares  -->  Controllers  -->  Services/Events|
-        +--------------------+------------------------------------+---------------------+
-                             |                                    |
-                             v                                    v
-                  +---------------------+              +---------------------+
-                  |   MongoDB Atlas     |              |     Cloudinary      |
-                  | (GeoJSON & Mongoose)|              |  (Incident Images)  |
-                  +---------------------+              +---------------------+
-                             ^
-                             | (Sync Queue on Reconnect)
-                  +----------+----------+
-                  |  Expo SQLite Engine |
-                  |  (Offline Cache)    |
-                  +---------------------+
+                                +--------------------------------------------+
+                                |            ResQNet Mobile App              |
+                                |        (Expo SDK 57 / React Native)        |
+                                |                                            |
+                                |    [Citizen]    [Volunteer]     [Admin]    |
+                                +----------------------+---------------------+
+                                                       |
+                    +----------------------------------+----------------------------------+
+                    | (HTTPS REST / Axios + Multipart) |       (WebSockets / Socket.IO)   |
+                    v                                  v                                  v
+        +-------------------------------------------------------------------------------------+
+        |                             Node.js + Express Backend                               |
+        |                                                                                     |
+        |  Routes -> Auth/Role/Zod Middleware -> Controllers -> Services & Real-Time Events   |
+        +-------------------+-------------------------+---------------------------+-----------+
+                            |                         |                           |
+                            v                         v                           v
+                 +--------------------+    +--------------------+    +------------------------+
+                 |   MongoDB Atlas    |    |     Cloudinary     |    | Google Gemini 2.5 Flash|
+                 | (GeoJSON 2dsphere) |    | (CDN Photo Hosting)|    |  (Voice-to-SOS Triage) |
+                 +--------------------+    +--------------------+    +------------------------+
+                            ^
+                            | (SQLite Cache & Sync Queue on Reconnect)
+                 +----------+---------+
+                 | Expo SQLite Engine |
+                 | (Emergencies + SMS)|
+                 +--------------------+
 ```
 
 ### Role-Based Access Control (RBAC) in a Single App
-ResQNet does **not** split functionality into separate applications:
-- **Citizen**: Instant SOS dispatch, category selection (Medical, Rescue, Food, Water), GPS coordinates, and personal request timeline.
-- **Volunteer**: Live radar of nearby emergencies within service radius, one-click mission acceptance, status progression (`accepted` → `in_progress` → `completed`), and duty toggle.
-- **Admin**: City-wide oversight dashboard, resource allocation statistics, user verification, and disaster incident audits.
-
-Role navigation is resolved automatically upon authentication, and independently enforced by backend middleware.
+ResQNet unifies all three operational roles inside a single application:
+- **Citizen**: Instant SOS dispatch, AI Voice-to-SOS hands-free intake, Offline SMS fallback, Acoustic & Flashlight SOS Beacon, Trusted Circle auto-alerts, "I Am Safe" Check-In, Family Safety lookup, live responder ETA map, and Mission Chat.
+- **Volunteer**: On-Duty / Off-Duty status toggle (with dispatch guard), nearby GeoJSON SOS radar, Smart Auto-Dispatch mission claiming, Live GPS Breadcrumbs + ETA streaming, Road Hazard pinning/clearing, and Mission Chat.
+- **Admin**: System-wide oversight dashboard, emergency & hazard monitoring, volunteer verification, and user role/status management.
 
 ---
 
-## 2. Technology Stack
+## 2. Core Features Implemented
+
+- **🤖 AI Voice-to-SOS & Hands-Free Intake**:
+  - Hold-to-Speak emergency recorder (`expo-audio`) + backend `POST /api/emergencies/voice-intake` powered by **Gemini 2.5 Flash** (or OpenAI Whisper) + deterministic offline NLP/Triage fallback.
+  - Automatically extracts category, medical/hazard triage flags (`trapped`, `bleeding`, `breathing_difficulty`, `flooding`, `elderly`, `children`), urgency score (`0–100`), landmark hints, and supports 1-tap auto-dispatch.
+- **🔦 Acoustic Rescue Beacon & Flashlight SOS Strobe**:
+  - Offline hardware rescue mode (`mobile/app/rescue-beacon.tsx`) pulsing International Morse Code (**`... --- ...`**) via camera LED torch (`expo-camera`), high-penetration 3 kHz dual-tone acoustic siren (plays even in silent mode), tactile SOS vibration, OLED Blackout Battery-Saver mode, and 1-tap Offline SMS distress dispatch.
+- **📶 Offline-First SQLite Engine & 1-Tap SMS Fallback**:
+  - Local `expo-sqlite` caching (`cached_emergencies`, `offline_sync_queue`, `cached_trusted_contacts`) with automatic background sync on reconnect.
+  - Compresses GPS coordinates, battery level (`expo-battery`), and incident notes into a pre-formatted SMS sent directly to cached Trusted Circle contacts via native SMS composer.
+- **⚠️ Crowdsourced Road Hazards & Live Danger Radar**:
+  - Interactive Leaflet WebView map (`location-map.tsx` + `EmergencyMapView.tsx`) supporting tap-to-pick hazard coordinates, tap-to-focus zooming, photo proof uploads, Socket.IO real-time hazard broadcasts (`hazard_reported`, `hazard_cleared`), and responder resolution tagging.
+- **📍 Live GPS Breadcrumbs, ETA Tracking & Mission Chat**:
+  - Continuous responder location streaming (`POST /api/emergencies/:id/location-ping`), polyline breadcrumb trails, Haversine ETA calculation, public tracking web links (`/api/emergencies/track/:id`), and real-time Mission Chat with 1-tap quick replies.
+- **🛡️ "I Am Safe" Disaster Check-In, Trusted Circle & Family Lookup**:
+  - 1-tap `SAFE` / `NEEDS ASSISTANCE` check-in alerting Trusted Circle contacts via Twilio SMS/WhatsApp, plus public phone-number safety lookup (`GET /api/users/public-safety-status`) with **Open in Google Maps**.
+- **☁️ Cloudinary Media CDN**:
+  - `POST /api/uploads/image` streaming multipart images (`multer` memory storage) directly to Cloudinary (`resqnet/emergencies`, `resqnet/hazards`, `resqnet/profiles`) for SOS scene photos, road hazard proof photos, and profile avatars across all 3 roles.
+
+---
+
+## 3. Technology Stack
 
 | Layer | Technology | Details |
 | :--- | :--- | :--- |
-| **Mobile Runtime** | React Native + Expo SDK 57 | React 19.2.3, React Native 0.86.3 |
-| **Mobile Language** | TypeScript | Strict mode type safety |
-| **Navigation** | Expo Router | File-based typed routes with stack and tab layouts |
-| **State Management**| Zustand | Reactive client state and auth session management |
-| **Network Client** | Axios | Configured with automatic JWT refresh interceptors |
-| **Offline Storage** | Expo SQLite | Local SQLite database for cached requests & sync queue |
-| **Real-Time** | Socket.IO Client | Bidirectional event channels (`role:volunteer`, `user:id`) |
-| **Hardware APIs** | Expo Location, ImagePicker, Notifications, SecureStore | Device sensors, secure credential storage, and alerts |
-| **Backend Runtime** | Node.js + Express.js | ES Modules architecture |
-| **Cloud Database** | MongoDB Atlas | Mongoose ODM with 2dsphere geospatial indexing |
-| **File Storage** | Cloudinary | Secure multi-part disaster scene image uploads |
-| **Security** | Helmet, CORS, BCrypt, JWT, Rate-Limiting | Bank-grade security practices |
-| **Validation** | Zod | Runtime schema validation for requests and payloads |
+| **Mobile Runtime** | React Native + Expo SDK 57 | React 19.2.3, React Native 0.86.3, TypeScript |
+| **Navigation & State** | Expo Router + Zustand | Typed file-based routing & SecureStore-backed session |
+| **Hardware & Sensors** | Expo Location, Camera, Audio, Battery, Contacts, ImagePicker | Morse torch, siren audio, voice recording, GPS breadcrumbs |
+| **Offline Storage** | Expo SQLite + AsyncStorage | Local contact/emergency cache & sync retry queue |
+| **Network & Real-Time** | Axios + Socket.IO Client | Auto port discovery, JWT refresh interceptors, live events |
+| **Backend Runtime** | Node.js + Express.js (ESM) | Modular MVC + Service architecture |
+| **Cloud Database** | MongoDB Atlas (Mongoose) | `2dsphere` geospatial queries |
+| **AI & Media** | Google Gemini 2.5 Flash + Cloudinary + Twilio | Audio triage, CDN photo optimization, SMS/WhatsApp alerts |
+| **Security & Validation** | Helmet, CORS, BCrypt, JWT, Rate-Limit, Zod | Strict schema validation & role authorization |
 
 ---
 
-## 3. Project Directory Structure
+## 4. Project Directory Structure
 
 ```text
 ResQNet/
-│
 ├── backend/
 │   ├── src/
 │   │   ├── config/
-│   │   │   ├── database.js          # MongoDB Atlas connection
-│   │   │   ├── cloudinary.js        # Media storage integration
-│   │   │   └── socket.js            # Socket.IO room and event dispatcher
-│   │   ├── models/
-│   │   │   ├── User.js                  # Citizen, Volunteer, Admin profiles
-│   │   │   ├── VolunteerProfile.js      # GeoJSON radius & skills
-│   │   │   ├── EmergencyRequest.js      # GeoJSON incident coordinates & priority
-│   │   │   ├── AssistanceAssignment.js  # 1-to-1 active assignment enforcement
-│   │   │   ├── IncidentReport.js        # Community hazard alerts & verification
-│   │   │   └── Notification.js          # Targeted and broadcast alerts
+│   │   │   ├── cloudinary.js              # Runtime-safe Cloudinary SDK config
+│   │   │   ├── database.js                # MongoDB Atlas connection & retry logic
+│   │   │   ├── demoAccounts.js            # Preset demo user definitions
+│   │   │   ├── dns.js                     # Atlas SRV resolver helper
+│   │   │   └── socket.js                  # Socket.IO server & role room bindings
 │   │   ├── controllers/
-│   │   │   ├── authController.js
-│   │   │   ├── userController.js
-│   │   │   ├── emergencyController.js
-│   │   │   ├── volunteerController.js
+│   │   │   ├── adminController.js
 │   │   │   ├── assignmentController.js
-│   │   │   └── adminController.js
-│   │   ├── routes/
-│   │   │   ├── authRoutes.js
-│   │   │   ├── userRoutes.js
-│   │   │   ├── emergencyRoutes.js
-│   │   │   ├── volunteerRoutes.js
-│   │   │   ├── assignmentRoutes.js
-│   │   │   └── adminRoutes.js
+│   │   │   ├── authController.js
+│   │   │   ├── chatController.js
+│   │   │   ├── emergencyController.js
+│   │   │   ├── hazardController.js
+│   │   │   ├── trustedCircleController.js
+│   │   │   ├── uploadController.js
+│   │   │   ├── userController.js
+│   │   │   └── volunteerController.js
 │   │   ├── middleware/
-│   │   │   ├── authMiddleware.js        # JWT token verification
-│   │   │   ├── roleMiddleware.js        # Multi-role access control
-│   │   │   ├── validateMiddleware.js    # Zod payload parsing
-│   │   │   └── errorMiddleware.js       # Centralized error handler
+│   │   │   ├── authMiddleware.js
+│   │   │   ├── errorMiddleware.js
+│   │   │   ├── roleMiddleware.js
+│   │   │   └── validateMiddleware.js
+│   │   ├── models/
+│   │   │   ├── AssistanceAssignment.js
+│   │   │   ├── ChatMessage.js
+│   │   │   ├── EmergencyRequest.js
+│   │   │   ├── Hazard.js
+│   │   │   ├── IncidentReport.js
+│   │   │   ├── Notification.js
+│   │   │   ├── User.js
+│   │   │   └── VolunteerProfile.js
+│   │   ├── routes/
+│   │   │   ├── adminRoutes.js
+│   │   │   ├── assignmentRoutes.js
+│   │   │   ├── authRoutes.js
+│   │   │   ├── emergencyRoutes.js
+│   │   │   ├── hazardRoutes.js
+│   │   │   ├── uploadRoutes.js
+│   │   │   ├── userRoutes.js
+│   │   │   └── volunteerRoutes.js
 │   │   ├── services/
+│   │   │   ├── alertTrustedCircleService.js
+│   │   │   ├── assignmentService.js
 │   │   │   ├── emergencyService.js
 │   │   │   ├── notificationService.js
-│   │   │   └── assignmentService.js
+│   │   │   ├── uploadService.js
+│   │   │   └── voiceIntakeService.js
+│   │   ├── utils/
+│   │   │   ├── response.js
+│   │   │   ├── seedAdmin.js
+│   │   │   ├── seedDemoUsers.js
+│   │   │   └── trackingTemplate.js
 │   │   ├── validators/
 │   │   │   ├── authValidators.js
 │   │   │   └── emergencyValidators.js
-│   │   ├── utils/
-│   │   │   └── response.js
-│   │   ├── app.js                       # Express app configuration
-│   │   └── server.js                    # HTTP + WebSocket server bootstrapper
+│   │   ├── app.js
+│   │   └── server.js
 │   ├── .env.example
-│   ├── .env
-│   ├── .gitignore
 │   └── package.json
 │
 ├── mobile/
 │   ├── app/
-│   │   ├── _layout.tsx                  # Root stack layout & auth initialization
-│   │   ├── index.tsx                    # Role-based splash router
-│   │   ├── (auth)/
-│   │   │   ├── _layout.tsx
-│   │   │   ├── login.tsx                # Secure credential login
-│   │   │   └── register.tsx             # Citizen / Volunteer onboarding
-│   │   ├── (citizen)/
-│   │   │   ├── _layout.tsx              # Bottom tabs layout
-│   │   │   ├── dashboard.tsx            # High-visibility SOS trigger
-│   │   │   ├── create-emergency.tsx     # GPS-tagged emergency request form
-│   │   │   └── my-requests.tsx          # Real-time incident tracking
-│   │   ├── (volunteer)/
-│   │   │   ├── _layout.tsx              # Volunteer tabs
-│   │   │   ├── dashboard.tsx            # Duty switch & mission telemetry
-│   │   │   ├── nearby-requests.tsx      # Geospatial incident list
-│   │   │   └── assignments.tsx          # Active rescue mission operations
-│   │   ├── (admin)/
-│   │   │   ├── _layout.tsx              # Admin tabs
-│   │   │   ├── dashboard.tsx            # System metrics & analytics
-│   │   │   ├── users.tsx                # User role management
-│   │   │   └── incidents.tsx            # Field incident verification
-│   │   └── emergency/
-│   │       └── [id].tsx                 # Detailed incident screen
+│   │   ├── _layout.tsx                    # Root stack & auth bootstrap
+│   │   ├── index.tsx                      # Role-based router entry
+│   │   ├── location-map.tsx               # Live map, ETA breadcrumbs & Road Hazards layer
+│   │   ├── rescue-beacon.tsx              # Offline Morse Torch & Acoustic Rescue Beacon
+│   │   ├── (auth)/                        # Login & Register
+│   │   ├── (citizen)/                     # Dashboard, Create SOS, Trusted Circle, Requests, Profile
+│   │   ├── (volunteer)/                   # Dashboard, Nearby SOS, Assignments, Profile
+│   │   ├── (admin)/                       # Dashboard, Emergencies, Users, Incidents, Profile
+│   │   ├── chat/[id].tsx                  # Real-Time Mission Chat with Quick Replies
+│   │   └── emergency/[id].tsx             # Live Incident Details, Photos & Beacon Launch
+│   ├── assets/
+│   │   ├── audio/sos_beacon.wav           # Offline 3 kHz rescue siren asset
+│   │   └── images/                        # App icon, adaptive icons, splash artwork
 │   ├── src/
+│   │   ├── components/                    # EmergencyMapView, ProfileAvatarPicker, VoiceSosModal
 │   │   ├── constants/
-│   │   │   └── colors.ts                # Emergency UI Design Tokens
-│   │   ├── database/
-│   │   │   ├── sqlite.ts                # SQLite schema & offline DB instance
-│   │   │   └── sync.ts                  # Background retry sync engine
-│   │   ├── services/
-│   │   │   ├── api.ts                   # Axios client with JWT refresh interceptors
-│   │   │   └── socket.ts                # Socket.io client singleton
-│   │   ├── store/
-│   │   │   └── authStore.ts             # Zustand persistent session store
-│   │   └── types/
-│   │       └── index.ts                 # Shared TypeScript models
+│   │   ├── database/                      # SQLite schema & offline sync queue
+│   │   ├── services/                      # api, socket, upload, voiceSos, rescueBeacon, smsFallback, hazard, tracking
+│   │   ├── store/                         # Zustand auth store
+│   │   ├── types/
+│   │   └── utils/
 │   ├── app.json
+│   ├── eas.json                           # EAS Android APK build profiles
 │   ├── .env.example
-│   ├── .env
 │   └── package.json
 │
 ├── .gitignore
@@ -168,169 +181,78 @@ ResQNet/
 
 ---
 
-## 4. MongoDB Database & Schema Design
-
-Database Name: `resqnet_db`
-
-### Collection 1: `users`
-| Field | Type | Attributes | Description |
-| :--- | :--- | :--- | :--- |
-| `name` | String | required, trim, min: 2, max: 60 | User full name |
-| `email` | String | required, unique, lowercase | Unique email address |
-| `phone` | String | required, trim | Contact telephone number |
-| `passwordHash` | String | required, select: false | BCrypt password hash |
-| `role` | String | enum: `["citizen", "volunteer", "admin"]` | Access level |
-| `profileImage` | String | default: null | Cloudinary avatar URL |
-| `isActive` | Boolean | default: true | Account activation status |
-
-### Collection 2: `volunteerprofiles`
-| Field | Type | Attributes | Description |
-| :--- | :--- | :--- | :--- |
-| `userId` | ObjectId | ref: `User`, required, unique | Parent user reference |
-| `skills` | [String] | enum: `["first_aid", "medical", "rescue", "driving", "food_distribution", "general_assistance"]` | Verified competencies |
-| `availability`| Boolean | default: false | Active duty readiness |
-| `serviceRadius`| Number | default: 10, min: 1, max: 100 | Coverage distance in km |
-| `location` | GeoJSON Point | coordinates: `[lng, lat]`, 2dsphere index | Base dispatch location |
-| `verified` | Boolean | default: false | Admin verification status |
-
-### Collection 3: `emergencyrequests`
-| Field | Type | Attributes | Description |
-| :--- | :--- | :--- | :--- |
-| `userId` | ObjectId | ref: `User`, required, indexed | Incident requester |
-| `title` | String | required, max: 100 | Emergency subject |
-| `description` | String | required, max: 1000 | Incident situation report |
-| `category` | String | enum: `["medical", "rescue", "food", "water", "transportation", "other"]` | Emergency domain |
-| `priority` | String | enum: `["critical", "high", "medium", "normal"]` | Urgency classification |
-| `location` | GeoJSON Point | coordinates: `[lng, lat]`, 2dsphere index | Exact GPS incident coordinates |
-| `address` | String | default: "" | Human-readable address |
-| `images` | [{ url, publicId }] | default: [] | Cloudinary photo evidence |
-| `status` | String | enum: `["pending", "assigned", "accepted", "in_progress", "resolved", "cancelled"]` | Operational lifecycle |
-| `resolvedAt` | Date | default: null | Resolution timestamp |
-
-### Collection 4: `assistanceassignments`
-| Field | Type | Attributes | Description |
-| :--- | :--- | :--- | :--- |
-| `requestId` | ObjectId | ref: `EmergencyRequest`, required, indexed | Targeted emergency |
-| `volunteerId` | ObjectId | ref: `User`, required, indexed | Assigned responder |
-| `assignedBy` | ObjectId | ref: `User`, default: null | Coordinator reference |
-| `status` | String | enum: `["pending", "accepted", "in_progress", "completed", "rejected", "cancelled"]` | Mission progression |
-| `acceptedAt` | Date | default: null | Timestamp of volunteer claim |
-| `completedAt` | Date | default: null | Timestamp of mission resolution |
-
----
-
-## 5. Design System & Visual Identity
-
-The interface adheres to modern emergency UI standards prioritizing rapid recognition and high contrast:
-
-- **Deep Navy** (`#14283F`): Authority, stability, and structure (Header, Navigation, Dark Surfaces).
-- **Emergency Red** (`#E53935`): High-alert actions, SOS triggers, critical priorities.
-- **Success Green** (`#168B70`): Resolved statuses, verified credentials, and active volunteers.
-- **Warning Amber** (`#F57C00`): Medium alert levels, road blockages, pending actions.
-- **Canvas Background** (`#F2F5F8`): Low-glare, readable surface for outdoor field visibility.
-
----
-
-## 6. Setup & Execution Instructions
+## 5. Setup & Execution Instructions
 
 ### Prerequisites
-- Node.js (v18.x LTS or higher, v22 LTS tested)
-- npm (v10+)
-- MongoDB Atlas account with connection URI
-- Cloudinary account for media assets
-- Expo Go or Android Emulator / Physical Device for mobile
+- Node.js (v18+ or v22 LTS) & npm (v10+)
+- MongoDB Atlas URI
+- Cloudinary account (for scene photos, hazard photos & avatars)
+- Google AI Studio Gemini API Key (optional, for cloud audio transcription in Voice-to-SOS)
+- Expo Go or EAS CLI (`npm install -g eas-cli`) for APK builds
 
 ### Backend Setup
-1. Open PowerShell and navigate to `backend`:
+1. Navigate to `backend` and install dependencies:
    ```powershell
    cd backend
+   npm install
    ```
-2. Configure `.env` file (copy from `.env.example`):
+2. Copy `.env.example` to `.env` and configure:
    ```env
-   # Preferred port; the server tries 5001, 5002, ... if it is busy.
    PORT=5000
-   PORT_FALLBACK_ATTEMPTS=8
    NODE_ENV=development
    MONGODB_URI=mongodb+srv://<USER>:<PASSWORD>@<CLUSTER>.mongodb.net/ResQNet
    JWT_ACCESS_SECRET=your_32_byte_random_secret_here
    JWT_REFRESH_SECRET=your_another_32_byte_random_secret_here
+
+   # Cloudinary Media CDN
    CLOUDINARY_CLOUD_NAME=your_cloud_name
    CLOUDINARY_API_KEY=your_api_key
    CLOUDINARY_API_SECRET=your_api_secret
+
+   # AI Voice-to-SOS Transcription
+   GEMINI_API_KEY=your_gemini_api_key_here
+
    CLIENT_URL=*
    ```
-   > The database name is the last path segment of `MONGODB_URI` (in this project: `ResQNet`). It is the name you expand under **Atlas -> Database -> Browse Collections**.
-
-   > **MongoDB Atlas tip:** If you see `Could not connect to any servers in your MongoDB Atlas cluster`,
-   > add your current public IP in **Atlas -> Network Access -> Add IP Address** (or allow `0.0.0.0/0`
-   > for local development only). The startup log now prints your detected public IP when a connection
-   > fails. Also confirm the cluster is not paused and that the password in `MONGODB_URI` is URL-encoded.
-3. Start the backend development server:
+3. Start the backend server:
    ```powershell
    npm run dev
    ```
-4. Verify server health (use the port printed in the startup log if 5000 was busy):
-   - `http://localhost:5000/`
-   - `http://localhost:5000/api/health`
+4. Verify health at `http://localhost:5000/api/health`.
 
-   > The backend skips busy ports automatically (`5000`, `5001`, `5002`, ...). The mobile app
-   > auto-discovers the active port through `/api/health`, so you do not need to edit
-   > `mobile/.env` when the port changes.
-
-#### Demo / test accounts
-
-In development the backend automatically creates the accounts used by the
-login screen's **Quick Presets**. You can also reset them at any time:
-
-```powershell
-npm run seed:demo
-```
-
+#### Demo Accounts (`npm run seed:demo`)
 | Role | Email | Password |
-| --- | --- | --- |
+| :--- | :--- | :--- |
 | Citizen | `citizen@resqnet.org` | `Citizen123!` |
 | Volunteer | `volunteer@resqnet.org` | `Volunteer123!` |
 | Admin | `admin@resqnet.org` | `Admin@ResQNet2026` |
 
-> Admin credentials can be overridden with `ADMIN_EMAIL` / `ADMIN_PASSWORD` in
-> `backend/.env`. Set `SEED_DEMO_ON_START=false` to disable automatic demo seeding.
-
-### Mobile Setup
-1. Open a second PowerShell terminal and navigate to `mobile`:
+### Mobile Setup & APK Build
+1. Navigate to `mobile` and install dependencies:
    ```powershell
    cd mobile
+   npm install
    ```
-2. Configure `mobile/.env`:
+2. Configure `mobile/.env` for local development (or set your deployed Render URL):
    ```env
    EXPO_PUBLIC_API_URL=http://localhost:5000/api
    EXPO_PUBLIC_SOCKET_URL=http://localhost:5000
    ```
-   > **Note for Physical Devices**: Replace `localhost` with your machine's local LAN IP (e.g., `http://192.168.1.15:5000/api`).
-   > The port is auto-discovered, so `5000` here is only the first port the app probes.
-
-3. Start the Expo development server:
+3. Run locally with Expo:
    ```powershell
    npm start
    ```
-4. Press `a` for Android Emulator, `w` for Web, or scan the QR code via Expo Go / Development Build on your device.
+4. Build a standalone Android `.apk` with EAS (`mobile/eas.json` is pre-configured):
+   ```powershell
+   eas build -p android --profile preview
+   ```
 
 ---
 
-## 7. Phase Progression
+## 6. Feature Roadmap Progression
 
-- [x] **Phase 1: Architecture & Foundation**
-  - MVC backend structure with JWT & RBAC security
-  - MongoDB Atlas schemas with 2dsphere geospatial indexing
-  - React Native Expo SDK 57 mobile app with unified 3-role routing
-  - Offline-first SQLite database schema & sync queue
-  - Emergency design system tokens
-- [x] **Phase 2: Authentication & Profile Engine**
-  - Robust JWT Access & Refresh token rotation and bcryptjs encryption
-  - Dynamic Citizen & Volunteer onboarding with multi-skill picking, service radius, and GPS capture
-  - SecureStore session persistence and automatic token refresh via Axios interceptors
-  - Profile management & password change screens across all 3 roles (Citizen, Volunteer, Admin)
-  - Admin volunteer verification & user deactivation endpoints
-  - Automated initial administrator database seed script (`npm run seed:admin`)
-- [ ] **Phase 3: Emergency Request & Dispatch** (SOS trigger, real-time map visualization, Socket.IO alerts)
-- [ ] **Phase 4: Volunteer Operations & Assignment Workflow** (Claiming incidents, mission status, route directions)
-- [ ] **Phase 5: Admin Oversight & Reporting** (Verification queues, city analytics, exportable disaster logs)
+- [x] **Phase 1: Architecture & Foundation** (Express + MongoDB Atlas `2dsphere` + Expo SDK 57 + Offline SQLite Queue)
+- [x] **Phase 2: Auth, RBAC & Profile Management** (JWT refresh rotation, Volunteer skills/duty toggle, Cloudinary Avatar upload)
+- [x] **Phase 3: Emergency Request, Triage & Offline Fallback** (Smart Triage, AI Voice-to-SOS, 1-Tap Offline SMS Fallback, Cloudinary Scene Photos, Acoustic & Morse Rescue Beacon)
+- [x] **Phase 4: Volunteer Operations & Real-Time Maps** (On/Off-Duty Toggle, Nearby SOS Radar, Live GPS Breadcrumbs & ETA, Crowdsourced Road Hazards Map, Mission Chat)
+- [x] **Phase 5: Community Check-In, Admin Oversight & Deployment** ("I Am Safe" Check-In, Public Family Lookup + Google Maps link, Admin verification/analytics, Render & EAS APK builds)
