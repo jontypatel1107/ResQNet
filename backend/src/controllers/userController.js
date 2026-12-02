@@ -13,10 +13,17 @@ export const getProfile = async (req, res, next) => {
 
 export const updateProfile = async (req, res, next) => {
   try {
-    const { name, phone } = req.body;
+    const { name, phone, profileImage } = req.body;
+    const updates = {};
+    if (typeof name === "string" && name.trim()) updates.name = name.trim();
+    if (typeof phone === "string" && phone.trim()) updates.phone = phone.trim();
+    if (profileImage !== undefined) {
+      updates.profileImage = typeof profileImage === "string" ? profileImage.trim() : null;
+    }
+
     const user = await User.findByIdAndUpdate(
       req.user._id,
-      { $set: { name, phone } },
+      { $set: updates },
       { new: true, runValidators: true }
     );
     return sendSuccess(res, 200, "Profile updated successfully", { user });

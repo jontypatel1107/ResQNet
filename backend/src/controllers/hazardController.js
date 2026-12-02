@@ -17,6 +17,8 @@ export const reportHazard = async (req, res, next) => {
       latitude,
       longitude,
       address = "",
+      imageUrl = "",
+      imagePublicId = "",
     } = req.body;
 
     if (!title || typeof title !== "string" || !title.trim()) {
@@ -59,6 +61,8 @@ export const reportHazard = async (req, res, next) => {
         coordinates: coords,
       },
       address: typeof address === "string" ? address.trim() : "",
+      imageUrl: typeof imageUrl === "string" ? imageUrl.trim() : "",
+      imagePublicId: typeof imagePublicId === "string" ? imagePublicId.trim() : "",
       reportedBy: req.user._id,
       reporterName: req.user.name || "Citizen Responder",
     });

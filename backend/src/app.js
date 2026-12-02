@@ -13,6 +13,7 @@ import volunteerRoutes from "./routes/volunteerRoutes.js";
 import assignmentRoutes from "./routes/assignmentRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import hazardRoutes from "./routes/hazardRoutes.js";
+import uploadRoutes from "./routes/uploadRoutes.js";
 
 // Middleware
 import { notFoundHandler, errorHandler } from "./middleware/errorMiddleware.js";
@@ -77,6 +78,7 @@ app.use("/api/volunteers", volunteerRoutes);
 app.use("/api/assignments", assignmentRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/hazards", hazardRoutes);
+app.use("/api/uploads", uploadRoutes);
 
 // Error Handling
 app.use(notFoundHandler);

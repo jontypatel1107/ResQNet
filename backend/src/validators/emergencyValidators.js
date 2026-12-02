@@ -16,7 +16,17 @@ export const createEmergencySchema = z.object({
     latitude: z.number().min(-90).max(90),
     longitude: z.number().min(-180).max(180),
     address: z.string().optional(),
-    images: z.array(z.string()).optional(),
+    images: z
+      .array(
+        z.union([
+          z.string(),
+          z.object({
+            url: z.string(),
+            publicId: z.string().optional(),
+          }),
+        ])
+      )
+      .optional(),
     deviceTelemetry: z
       .object({
         batteryLevel: z.number().nullable().optional(),

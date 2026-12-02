@@ -54,6 +54,16 @@ const hazardSchema = new mongoose.Schema(
       trim: true,
       default: "",
     },
+    imageUrl: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+    imagePublicId: {
+      type: String,
+      trim: true,
+      default: "",
+    },
     reportedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
