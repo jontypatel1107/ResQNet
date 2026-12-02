@@ -192,6 +192,7 @@ export default function EmergencyMapView({
           '<div style="margin:4px 0;">' + statusTag + ' &bull; <span style="text-transform:uppercase;font-size:10px;color:#CBD5E1;">' + (h.severity || 'high') + '</span></div>' +
           (h.address ? '<div style="font-size:11px;color:#94A3B8;margin-bottom:4px;">📍 ' + h.address.replace(/"/g, '&quot;') + '</div>' : '') +
           (h.description ? '<div style="font-size:11px;color:#E2E8F0;font-style:italic;">' + h.description.replace(/"/g, '&quot;') + '</div>' : '') +
+          (h.imageUrl ? '<img src="' + h.imageUrl.replace(/"/g, '&quot;') + '" style="width:100%;max-height:110px;object-fit:cover;border-radius:6px;margin-top:6px;border:1px solid #334155;" />' : '') +
           (h.reporterName ? '<div style="font-size:10px;color:#64748B;margin-top:4px;">Reported by ' + h.reporterName.replace(/"/g, '&quot;') + '</div>' : '') +
         '</div>';
 

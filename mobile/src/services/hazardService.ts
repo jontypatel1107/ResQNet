@@ -8,6 +8,8 @@ export interface ReportHazardPayload {
   severity?: HazardSeverity;
   coordinates: [number, number]; // [longitude, latitude]
   address?: string;
+  imageUrl?: string;
+  imagePublicId?: string;
 }
 
 export const hazardService = {

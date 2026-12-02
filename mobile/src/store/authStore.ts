@@ -15,7 +15,7 @@ interface AuthState {
   login: (payload: LoginPayload) => Promise<{ success: boolean; message?: string }>;
   register: (payload: RegisterPayload) => Promise<{ success: boolean; message?: string }>;
   logout: () => Promise<void>;
-  updateProfile: (data: { name?: string; phone?: string }) => Promise<{ success: boolean; message?: string }>;
+  updateProfile: (data: { name?: string; phone?: string; profileImage?: string }) => Promise<{ success: boolean; message?: string }>;
   updateVolunteerProfile: (data: Partial<VolunteerProfile>) => Promise<{ success: boolean; message?: string }>;
   setDutyStatus: (onDuty: boolean) => Promise<{ success: boolean; message?: string }>;
   initializeAuth: () => Promise<void>;
@@ -130,7 +130,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
-  updateProfile: async (data: { name?: string; phone?: string }) => {
+  updateProfile: async (data: { name?: string; phone?: string; profileImage?: string }) => {
     try {
       const res = await api.put("/users/profile", data);
       if (res.data?.success) {

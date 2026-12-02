@@ -325,6 +325,8 @@ export interface Hazard {
     coordinates: [number, number]; // [longitude, latitude]
   };
   address?: string;
+  imageUrl?: string;
+  imagePublicId?: string;
   reportedBy?: string | { _id: string; name: string; role: string };
   reporterName?: string;
   clearedBy?: string | { _id: string; name: string; role: string };
