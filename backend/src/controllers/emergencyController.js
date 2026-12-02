@@ -10,6 +10,10 @@ import {
   calculateDistanceKm,
 } from "../services/emergencyService.js";
 import { renderPublicTrackingHtml } from "../utils/trackingTemplate.js";
+import {
+  analyzeEmergencyTranscript,
+  transcribeAndExtractFromAudio,
+} from "../services/voiceIntakeService.js";
 
 export const createEmergency = async (req, res, next) => {
   try {
@@ -353,6 +357,36 @@ export const cancelEmergency = async (req, res, next) => {
     cancelAutoDispatch(emergency._id);
 
     return sendSuccess(res, 200, "Emergency cancelled", { emergency });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const voiceIntakeEmergency = async (req, res, next) => {
+  try {
+    const transcript = typeof req.body?.transcript === "string" ? req.body.transcript.trim() : "";
+
+    if (req.file && req.file.buffer) {
+      try {
+        const extracted = await transcribeAndExtractFromAudio(
+          req.file.buffer,
+          req.file.mimetype || "audio/m4a"
+        );
+        return sendSuccess(res, 200, "Voice SOS audio analyzed successfully", extracted);
+      } catch (err) {
+        if (err?.statusCode === 503) {
+          return sendError(res, 503, err.message, { code: err.code || "AI_KEY_MISSING" });
+        }
+        return sendError(res, 422, err?.message || "Could not process voice recording");
+      }
+    }
+
+    if (transcript) {
+      const extracted = analyzeEmergencyTranscript(transcript);
+      return sendSuccess(res, 200, "Voice SOS transcript analyzed successfully", extracted);
+    }
+
+    return sendError(res, 400, "Please upload an audio recording or provide a transcript");
   } catch (error) {
     next(error);
   }
