@@ -9,6 +9,8 @@ import {
   Linking,
   Share,
   Alert,
+  Image,
+  Modal,
 } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { api, getApiBaseUrl } from "../../src/services/api";
@@ -29,6 +31,7 @@ export default function EmergencyDetailScreen() {
   const [emergency, setEmergency] = useState<EmergencyRequest | null>(null);
   const [mission, setMission] = useState<MissionInfo | null>(null);
   const [loading, setLoading] = useState(true);
+  const [previewImageUrl, setPreviewImageUrl] = useState<string | null>(null);
 
   const fetchDetail = useCallback(async () => {
     if (!id) return;
@@ -187,6 +190,27 @@ export default function EmergencyDetailScreen() {
         <Text style={styles.sectionHeader}>Incident Description</Text>
         <Text style={styles.description}>{emergency.description}</Text>
 
+        {Array.isArray(emergency.images) && emergency.images.length > 0 ? (
+          <View style={styles.evidenceWrap}>
+            <Text style={styles.sectionHeader}>📷 Scene Evidence Photos</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.evidenceStrip}>
+              {emergency.images.map((img, idx) => {
+                const uri = typeof img === "string" ? img : img?.url;
+                if (!uri) return null;
+                return (
+                  <TouchableOpacity
+                    key={`${uri}-${idx}`}
+                    onPress={() => setPreviewImageUrl(uri)}
+                    activeOpacity={0.85}
+                  >
+                    <Image source={{ uri }} style={styles.evidenceThumb} />
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+        ) : null}
+
         <Text style={styles.sectionHeader}>Location</Text>
         <Text style={styles.address}>📍 {addressText}</Text>
         <View style={styles.actionBtnRow}>
@@ -332,6 +356,29 @@ export default function EmergencyDetailScreen() {
       >
         <Text style={styles.backBtnText}>Return to Requests</Text>
       </TouchableOpacity>
+
+      <Modal
+        visible={Boolean(previewImageUrl)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPreviewImageUrl(null)}
+      >
+        <View style={styles.lightboxOverlay}>
+          <TouchableOpacity
+            style={styles.lightboxClose}
+            onPress={() => setPreviewImageUrl(null)}
+          >
+            <Text style={styles.lightboxCloseText}>✕ Close</Text>
+          </TouchableOpacity>
+          {previewImageUrl ? (
+            <Image
+              source={{ uri: previewImageUrl }}
+              style={styles.lightboxImage}
+              resizeMode="contain"
+            />
+          ) : null}
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -680,5 +727,47 @@ const styles = StyleSheet.create({
     color: "#FDE047",
     fontSize: 14,
     fontWeight: "800",
+  },
+  evidenceWrap: {
+    marginTop: 14,
+    marginBottom: 4,
+  },
+  evidenceStrip: {
+    marginTop: 6,
+  },
+  evidenceThumb: {
+    width: 112,
+    height: 86,
+    borderRadius: 10,
+    marginRight: 10,
+    backgroundColor: "#E2E8F0",
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  lightboxOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.92)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 16,
+  },
+  lightboxClose: {
+    position: "absolute",
+    top: 44,
+    right: 20,
+    backgroundColor: "rgba(255,255,255,0.18)",
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 20,
+    zIndex: 10,
+  },
+  lightboxCloseText: {
+    color: "#FFFFFF",
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  lightboxImage: {
+    width: "100%",
+    height: "75%",
   },
 });

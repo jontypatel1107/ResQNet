@@ -9,6 +9,7 @@ import {
   Alert,
   ActivityIndicator,
   Modal,
+  Image,
 } from "react-native";
 import { useRouter, useFocusEffect, useLocalSearchParams } from "expo-router";
 import * as Location from "expo-location";
@@ -25,6 +26,7 @@ import { useAuthStore } from "../../src/store/authStore";
 import { formatSosSms, dispatchSmsSos } from "../../src/services/smsFallbackService";
 import VoiceSosModal from "../../src/components/VoiceSosModal";
 import { VoiceSosExtraction } from "../../src/services/voiceSosService";
+import { UploadedImage, pickAndUploadImage } from "../../src/services/uploadService";
 import * as Battery from "expo-battery";
 import NetInfo from "@react-native-community/netinfo";
 
@@ -54,6 +56,10 @@ export default function CreateEmergency() {
 
   // Voice SOS Modal State
   const [showVoiceModal, setShowVoiceModal] = useState(params.voice === "1");
+
+  // Scene Evidence Photos (Cloudinary)
+  const [attachedImages, setAttachedImages] = useState<UploadedImage[]>([]);
+  const [uploadingImage, setUploadingImage] = useState(false);
 
   // Trusted Circle State
   const [trustedContacts, setTrustedContacts] = useState<TrustedContact[]>([]);
@@ -278,6 +284,7 @@ export default function CreateEmergency() {
       latitude: finalCoords ? finalCoords.latitude : 0.0,
       longitude: finalCoords ? finalCoords.longitude : 0.0,
       address: finalAddress,
+      images: attachedImages.map((img) => ({ url: img.url, publicId: img.publicId })),
       deviceTelemetry: {
         batteryLevel,
         networkStatus,
@@ -355,6 +362,25 @@ export default function CreateEmergency() {
       }
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleAttachPhoto = async (source: "camera" | "gallery") => {
+    if (attachedImages.length >= 3) {
+      Alert.alert("Limit Reached", "You can attach up to 3 scene photos per emergency.");
+      return;
+    }
+    try {
+      setUploadingImage(true);
+      const res = await pickAndUploadImage({ source, folder: "emergencies" });
+      if (res.cancelled) return;
+      if (res.ok && res.image) {
+        setAttachedImages((prev) => [...prev, res.image!]);
+      } else {
+        Alert.alert("Photo Upload Notice", res.error || "Could not upload image.");
+      }
+    } finally {
+      setUploadingImage(false);
     }
   };
 
@@ -535,6 +561,58 @@ export default function CreateEmergency() {
             <Text style={styles.gpsText}>GPS 📍</Text>
           )}
         </TouchableOpacity>
+      </View>
+
+      {/* Scene Evidence Photos (Cloudinary) */}
+      <Text style={styles.label}>Scene Evidence Photos (Optional · Max 3)</Text>
+      <View style={styles.photoCard}>
+        <View style={styles.photoBtnRow}>
+          <TouchableOpacity
+            style={styles.photoActionBtn}
+            onPress={() => void handleAttachPhoto("camera")}
+            disabled={uploadingImage || attachedImages.length >= 3}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.photoActionText}>📷 Take Photo</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.photoActionBtn}
+            onPress={() => void handleAttachPhoto("gallery")}
+            disabled={uploadingImage || attachedImages.length >= 3}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.photoActionText}>🖼️ Choose Gallery</Text>
+          </TouchableOpacity>
+        </View>
+
+        {uploadingImage ? (
+          <View style={styles.uploadingRow}>
+            <ActivityIndicator size="small" color={Colors.primary} />
+            <Text style={styles.uploadingText}>Uploading photo to ResQNet cloud...</Text>
+          </View>
+        ) : null}
+
+        {attachedImages.length > 0 ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.thumbStrip}>
+            {attachedImages.map((img, idx) => (
+              <View key={`${img.url}-${idx}`} style={styles.thumbWrap}>
+                <Image source={{ uri: img.url }} style={styles.thumbImg} />
+                <TouchableOpacity
+                  style={styles.thumbRemoveBtn}
+                  onPress={() =>
+                    setAttachedImages((prev) => prev.filter((_, itemIdx) => itemIdx !== idx))
+                  }
+                >
+                  <Text style={styles.thumbRemoveText}>✕</Text>
+                </TouchableOpacity>
+              </View>
+            ))}
+          </ScrollView>
+        ) : (
+          <Text style={styles.photoHint}>
+            Attach photos of injuries, flood level, or structural damage for arriving responders.
+          </Text>
+        )}
       </View>
 
       {/* Trusted Circle Auto-Alert Status Card */}
@@ -1100,5 +1178,79 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontWeight: "800",
     fontSize: 13,
+  },
+  photoCard: {
+    backgroundColor: Colors.surface,
+    borderColor: Colors.border,
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 14,
+  },
+  photoBtnRow: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  photoActionBtn: {
+    flex: 1,
+    backgroundColor: "#F1F5F9",
+    borderColor: "#CBD5E1",
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingVertical: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  photoActionText: {
+    color: Colors.textPrimary,
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  uploadingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 10,
+  },
+  uploadingText: {
+    fontSize: 12,
+    color: Colors.primary,
+    fontWeight: "600",
+  },
+  thumbStrip: {
+    marginTop: 12,
+  },
+  thumbWrap: {
+    position: "relative",
+    marginRight: 10,
+  },
+  thumbImg: {
+    width: 78,
+    height: 78,
+    borderRadius: 10,
+    backgroundColor: "#E2E8F0",
+  },
+  thumbRemoveBtn: {
+    position: "absolute",
+    top: -6,
+    right: -6,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: "#DC2626",
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1.5,
+    borderColor: "#FFFFFF",
+  },
+  thumbRemoveText: {
+    color: "#FFFFFF",
+    fontSize: 11,
+    fontWeight: "800",
+  },
+  photoHint: {
+    marginTop: 8,
+    fontSize: 11,
+    color: Colors.textMuted,
   },
 });

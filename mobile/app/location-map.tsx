@@ -9,6 +9,7 @@ import {
   TextInput,
   ScrollView,
   ActivityIndicator,
+  Image,
 } from "react-native";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import * as Location from "expo-location";
@@ -17,6 +18,7 @@ import { Colors } from "../src/constants/colors";
 import { isReadableAddress } from "../src/utils/location";
 import { trackingService } from "../src/services/trackingService";
 import { hazardService } from "../src/services/hazardService";
+import { UploadedImage, pickAndUploadImage } from "../src/services/uploadService";
 import { getSocket } from "../src/services/socket";
 import { useAuthStore } from "../src/store/authStore";
 import { Hazard, HazardSeverity, HazardType } from "../src/types";
@@ -78,6 +80,8 @@ export default function LocationMapScreen() {
   const [hazardSeverity, setHazardSeverity] = useState<HazardSeverity>("high");
   const [reporting, setReporting] = useState<boolean>(false);
   const [clearingId, setClearingId] = useState<string | null>(null);
+  const [hazardImage, setHazardImage] = useState<UploadedImage | null>(null);
+  const [uploadingHazardPhoto, setUploadingHazardPhoto] = useState<boolean>(false);
 
   // Map Interactive Pinning & Hazard Focusing
   const [focusedHazardCoords, setFocusedHazardCoords] = useState<{ latitude: number; longitude: number } | null>(null);
@@ -284,12 +288,15 @@ export default function LocationMapScreen() {
         severity: hazardSeverity,
         coordinates: [targetLng, targetLat],
         address: address || "Pinned hazard location",
+        imageUrl: hazardImage?.url,
+        imagePublicId: hazardImage?.publicId,
       });
 
       setHazards((prev) => [created, ...prev]);
       setShowReportModal(false);
       setHazardTitle("");
       setHazardDesc("");
+      setHazardImage(null);
       setSelectedPinCoords(null);
       setIsPickingLocation(false);
       // Automatically fly to newly reported hazard
@@ -300,6 +307,21 @@ export default function LocationMapScreen() {
       Alert.alert("Submission Error", msg);
     } finally {
       setReporting(false);
+    }
+  };
+
+  const handlePickHazardPhoto = async (source: "camera" | "gallery") => {
+    try {
+      setUploadingHazardPhoto(true);
+      const res = await pickAndUploadImage({ source, folder: "hazards" });
+      if (res.cancelled) return;
+      if (res.ok && res.image) {
+        setHazardImage(res.image);
+      } else {
+        Alert.alert("Photo Upload Notice", res.error || "Could not upload hazard photo.");
+      }
+    } finally {
+      setUploadingHazardPhoto(false);
     }
   };
 
@@ -435,6 +457,10 @@ export default function LocationMapScreen() {
                     ) : null}
                     {h.description ? (
                       <Text style={styles.hazardItemDesc}>{h.description}</Text>
+                    ) : null}
+
+                    {h.imageUrl ? (
+                      <Image source={{ uri: h.imageUrl }} style={styles.hazardItemThumb} />
                     ) : null}
 
                     <View style={styles.hazardItemActionRow}>
@@ -662,6 +688,42 @@ export default function LocationMapScreen() {
                 value={hazardDesc}
                 onChangeText={setHazardDesc}
               />
+
+              <Text style={styles.modalLabel}>HAZARD PHOTO PROOF (OPTIONAL)</Text>
+              {hazardImage ? (
+                <View style={styles.hazardPreviewWrap}>
+                  <Image source={{ uri: hazardImage.url }} style={styles.hazardPreviewImg} />
+                  <TouchableOpacity
+                    style={styles.hazardPreviewRemove}
+                    onPress={() => setHazardImage(null)}
+                  >
+                    <Text style={styles.hazardPreviewRemoveText}>✕ Remove</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : (
+                <View style={styles.hazardPhotoRow}>
+                  <TouchableOpacity
+                    style={styles.hazardPhotoBtn}
+                    onPress={() => void handlePickHazardPhoto("camera")}
+                    disabled={uploadingHazardPhoto}
+                  >
+                    <Text style={styles.hazardPhotoBtnText}>📷 Snap Photo</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.hazardPhotoBtn}
+                    onPress={() => void handlePickHazardPhoto("gallery")}
+                    disabled={uploadingHazardPhoto}
+                  >
+                    <Text style={styles.hazardPhotoBtnText}>🖼️ Gallery</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+              {uploadingHazardPhoto ? (
+                <View style={styles.hazardUploadingRow}>
+                  <ActivityIndicator size="small" color={Colors.primary} />
+                  <Text style={styles.hazardUploadingText}>Uploading hazard photo...</Text>
+                </View>
+              ) : null}
 
               <View style={styles.modalActionRow}>
                 <TouchableOpacity
@@ -1238,5 +1300,67 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "800",
     letterSpacing: 0.3,
+  },
+  hazardItemThumb: {
+    width: "100%",
+    height: 110,
+    borderRadius: 8,
+    marginTop: 6,
+    backgroundColor: "#E2E8F0",
+  },
+  hazardPhotoRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  hazardPhotoBtn: {
+    flex: 1,
+    backgroundColor: "#F8FAFC",
+    borderColor: "#CBD5E1",
+    borderWidth: 1.5,
+    borderRadius: 10,
+    paddingVertical: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  hazardPhotoBtnText: {
+    color: "#334155",
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  hazardPreviewWrap: {
+    position: "relative",
+    borderRadius: 10,
+    overflow: "hidden",
+  },
+  hazardPreviewImg: {
+    width: "100%",
+    height: 120,
+    borderRadius: 10,
+    backgroundColor: "#E2E8F0",
+  },
+  hazardPreviewRemove: {
+    position: "absolute",
+    top: 8,
+    right: 8,
+    backgroundColor: "rgba(15, 23, 42, 0.8)",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  hazardPreviewRemoveText: {
+    color: "#FFFFFF",
+    fontSize: 11,
+    fontWeight: "700",
+  },
+  hazardUploadingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginTop: 8,
+  },
+  hazardUploadingText: {
+    fontSize: 12,
+    color: Colors.primary,
+    fontWeight: "600",
   },
 });

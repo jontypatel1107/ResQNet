@@ -13,6 +13,7 @@ import { useRouter } from "expo-router";
 import { useAuthStore } from "../../src/store/authStore";
 import { api } from "../../src/services/api";
 import { Colors } from "../../src/constants/colors";
+import ProfileAvatarPicker from "../../src/components/ProfileAvatarPicker";
 
 export default function AdminProfileScreen() {
   const router = useRouter();
@@ -75,9 +76,19 @@ export default function AdminProfileScreen() {
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <View style={styles.header}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>👑</Text>
-        </View>
+        <ProfileAvatarPicker
+          imageUrl={user?.profileImage}
+          fallbackLabel="👑"
+          accentColor={Colors.primaryLight}
+          onImageUploaded={async (url) => {
+            const res = await updateProfile({ profileImage: url });
+            if (res.success) {
+              Alert.alert("Avatar Updated", "Admin profile photo saved.");
+            } else {
+              Alert.alert("Error", res.message || "Could not save profile photo.");
+            }
+          }}
+        />
         <Text style={styles.userName}>{name || "Administrator"}</Text>
         <Text style={styles.userEmail}>{user?.email || "admin@resqnet.org"}</Text>
 

@@ -14,6 +14,7 @@ import { useRouter } from "expo-router";
 import * as Location from "expo-location";
 import { useAuthStore } from "../../src/store/authStore";
 import { Colors } from "../../src/constants/colors";
+import ProfileAvatarPicker from "../../src/components/ProfileAvatarPicker";
 
 const SKILL_OPTIONS = [
   { id: "first_aid", label: "First Aid & CPR", icon: "🩹" },
@@ -101,9 +102,19 @@ export default function VolunteerProfileScreen() {
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       {/* Header */}
       <View style={styles.header}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{name ? name[0].toUpperCase() : "V"}</Text>
-        </View>
+        <ProfileAvatarPicker
+          imageUrl={user?.profileImage}
+          fallbackLabel={name ? name[0].toUpperCase() : "V"}
+          accentColor={Colors.primaryLight}
+          onImageUploaded={async (url) => {
+            const res = await updateProfile({ profileImage: url });
+            if (res.success) {
+              Alert.alert("Avatar Updated", "Your responder photo has been updated.");
+            } else {
+              Alert.alert("Error", res.message || "Could not save responder photo.");
+            }
+          }}
+        />
         <Text style={styles.userName}>{name || "Volunteer"}</Text>
         <Text style={styles.userEmail}>{user?.email || "No email"}</Text>
 

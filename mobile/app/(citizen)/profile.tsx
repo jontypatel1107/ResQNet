@@ -13,6 +13,7 @@ import { useRouter } from "expo-router";
 import { useAuthStore } from "../../src/store/authStore";
 import { api } from "../../src/services/api";
 import { Colors } from "../../src/constants/colors";
+import ProfileAvatarPicker from "../../src/components/ProfileAvatarPicker";
 
 export default function CitizenProfileScreen() {
   const router = useRouter();
@@ -77,9 +78,19 @@ export default function CitizenProfileScreen() {
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       {/* Header Avatar Badge */}
       <View style={styles.header}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{name ? name[0].toUpperCase() : "C"}</Text>
-        </View>
+        <ProfileAvatarPicker
+          imageUrl={user?.profileImage}
+          fallbackLabel={name ? name[0].toUpperCase() : "C"}
+          accentColor={Colors.primaryLight}
+          onImageUploaded={async (url) => {
+            const res = await updateProfile({ profileImage: url });
+            if (res.success) {
+              Alert.alert("Avatar Updated", "Your profile photo has been saved to ResQNet.");
+            } else {
+              Alert.alert("Error", res.message || "Could not save profile photo.");
+            }
+          }}
+        />
         <Text style={styles.userName}>{name || "Citizen"}</Text>
         <Text style={styles.userEmail}>{user?.email || "No email"}</Text>
         <View style={styles.roleBadge}>
